@@ -1,8 +1,7 @@
 name: spark integration
 
 on:
-  pull_request:
-
+- push
 env:
   # An envar that signals to tests we are executing in the CI environment
   CONTINUOUS_INTEGRATION: true
@@ -33,32 +32,36 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        java: [ 8.0.442, 17.0.13 ]
-    runs-on: ubuntu-latest
+        java: [8.0.442, 17.0.13]
+        os:
+        - ubuntu-latest
+        - macos-latest
+        - windows-latest
+    runs-on: ${{ matrix.os }}
     needs: changes
     timeout-minutes: 60
     concurrency:
       group: ${{ github.workflow }}-spark-integration-${{ github.event.pull_request.number }}-${{ matrix.java }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v4
-        if: needs.changes.outputs.codechange == 'true'
-        with:
-          show-progress: false
-      - uses: actions/setup-java@v4
-        if: needs.changes.outputs.codechange == 'true'
-        with:
-          distribution: 'temurin'
-          java-version: ${{ matrix.java }}
-          cache: 'maven'
-      - name: Download nodejs to maven cache
-        if: needs.changes.outputs.codechange == 'true'
-        run: .github/bin/download_nodejs
-      - name: Maven Install
-        if: needs.changes.outputs.codechange == 'true'
-        run: |
-          export MAVEN_OPTS="${MAVEN_INSTALL_OPTS}"
-          ./mvnw install ${MAVEN_FAST_INSTALL} -am -pl presto-spark-launcher,presto-spark-package,presto-spark-testing
-      - name: Maven Tests
-        if: needs.changes.outputs.codechange == 'true'
-        run: ./mvnw test ${MAVEN_TEST} -pl :presto-spark-testing -P test-presto-spark-integration-smoke-test
+    - uses: actions/checkout@v4
+      if: needs.changes.outputs.codechange == 'true'
+      with:
+        show-progress: false
+    - uses: actions/setup-java@v4
+      if: needs.changes.outputs.codechange == 'true'
+      with:
+        distribution: 'temurin'
+        java-version: ${{ matrix.java }}
+        cache: 'maven'
+    - name: Download nodejs to maven cache
+      if: needs.changes.outputs.codechange == 'true'
+      run: .github/bin/download_nodejs
+    - name: Maven Install
+      if: needs.changes.outputs.codechange == 'true'
+      run: |
+        export MAVEN_OPTS="${MAVEN_INSTALL_OPTS}"
+        ./mvnw install ${MAVEN_FAST_INSTALL} -am -pl presto-spark-launcher,presto-spark-package,presto-spark-testing
+    - name: Maven Tests
+      if: needs.changes.outputs.codechange == 'true'
+      run: ./mvnw test ${MAVEN_TEST} -pl :presto-spark-testing -P test-presto-spark-integration-smoke-test
